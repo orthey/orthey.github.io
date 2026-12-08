@@ -149,6 +149,7 @@ address { font-style: normal; }
 .site-footer p { margin: 0; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 1rem; }
 @media (max-width: 800px) {
+  .interference-bg, .observe-toggle { display: none; }
   .header-inner { flex-direction: column; align-items: flex-start; gap: .5rem; padding-block: 1.2rem .6rem; }
   .header-actions { width: 100%; justify-content: space-between; margin-left: 0; }
   .navigation { gap: .25rem 1.4rem; }
