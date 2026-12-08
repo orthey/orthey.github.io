@@ -12,6 +12,9 @@
  * trajectory, and lands as a dot. With which-path information the dots pile up
  * in two plain bands, with no fringes.
  *
+ * Desktop only: nothing runs on screens 800px wide or less (the site's
+ * mobile breakpoint), and it stops if a window is narrowed to that size.
+ *
  * Still frames when the visitor prefers reduced motion; paused while the tab
  * is hidden. No libraries, so it also works from a local file.
  */
@@ -21,6 +24,8 @@
   var root = document.documentElement;
   var body = document.body;
   var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var desktop = window.matchMedia("(min-width: 801px)");
+  if (!desktop.matches) return;
 
   var waveCanvas = document.createElement("canvas");
   if (!waveCanvas.getContext) return;
@@ -326,7 +331,7 @@
   }
 
   function schedule() {
-    if (raf === null && !motion.matches && !document.hidden) raf = requestAnimationFrame(frame);
+    if (raf === null && desktop.matches && !motion.matches && !document.hidden) raf = requestAnimationFrame(frame);
   }
 
   function redrawStill() {
@@ -390,6 +395,17 @@
   });
 
   document.addEventListener("visibilitychange", schedule);
+
+  function onDesktopChange() {
+    if (!desktop.matches && observing) setObserving(false);
+    redrawStill();
+    schedule();
+  }
+  if (typeof desktop.addEventListener === "function") {
+    desktop.addEventListener("change", onDesktopChange);
+  } else if (typeof desktop.addListener === "function") {
+    desktop.addListener(onDesktopChange);
+  }
 
   function onMotionChange() {
     redrawStill();
