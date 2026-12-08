@@ -64,8 +64,8 @@
     // Scale the wavelength with the screen so phones still show fringes.
     var lam = Math.min(MAX_WAVELENGTH, Math.max(24, across / 14));
     geo.lambda = lam;
-    geo.sep = lam * (6 + 0.6 * Math.sin(drift));   // slit separation d
-    geo.slitWidth = lam * 2.5;                      // slit width w (d/w never an integer)
+    geo.sep = lam * (10 + 0.3 * Math.sin(drift));  // slit separation d
+    geo.slitWidth = lam * 1.5;                      // slit width w (d/w stays in 6.5..6.9, no missing orders)
     geo.slitHalf = geo.slitWidth / 2;
     geo.r0 = along / 4;
   }
