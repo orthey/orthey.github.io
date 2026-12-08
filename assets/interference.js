@@ -36,8 +36,8 @@
   body.insertBefore(partCanvas, body.firstChild);
   body.insertBefore(waveCanvas, body.firstChild);
 
-  var CELL = 5;          // CSS pixels per computed wave sample
-  var WAVELENGTH = 46;   // CSS pixels
+  var CELL = 4;          // CSS pixels per computed wave sample
+  var MAX_WAVELENGTH = 46; // CSS pixels; narrower screens use a shorter one
   var PERIOD = 5;        // seconds per wave cycle
   var FPS = 24;
 
@@ -61,8 +61,24 @@
     geo.barrier = portrait ? Math.max(150, along * 0.2) : Math.max(36, along * 0.07);
     geo.screen = along - Math.max(14, along * 0.018);
     geo.center = across * (portrait ? 0.5 : 0.45) + across * 0.06 * Math.sin(drift * 0.7);
-    geo.sep = WAVELENGTH * (3.4 + 0.6 * Math.sin(drift));
-    geo.slitHalf = WAVELENGTH * 0.35;
+    // Scale the wavelength with the screen so phones still show fringes.
+    var lam = Math.min(MAX_WAVELENGTH, Math.max(24, across / 14));
+    geo.lambda = lam;
+    geo.sep = lam * (6 + 0.6 * Math.sin(drift));   // slit separation d
+    geo.slitWidth = lam * 2.5;                      // slit width w (d/w never an integer)
+    geo.slitHalf = geo.slitWidth / 2;
+    geo.r0 = along / 4;
+  }
+
+  // Amplitude radiated by one slit, at distance r and angle sin(theta) = dv / r
+  // from its centre: Fraunhofer single-slit factor sinc(pi w sin(theta) / lambda),
+  // Kirchhoff obliquity (1 + cos(theta)) / 2, and the 1/sqrt(r) fall-off of a
+  // wave in two dimensions (softened by r0 near the slit so it stays visible).
+  function slitAmp(du, dv, r) {
+    if (r < 1e-6) return 1;
+    var beta = Math.PI * geo.slitWidth * (dv / r) / geo.lambda;
+    var sinc = Math.abs(beta) < 1e-6 ? 1 : Math.sin(beta) / beta;
+    return sinc * 0.5 * (1 + du / r) / Math.sqrt(1 + r / geo.r0);
   }
   function toXY(u, v) {
     return geo.portrait ? [v, u] : [u, v];
@@ -98,11 +114,12 @@
 
   function drawWaves(seconds) {
     layout(seconds);
-    var k = 2 * Math.PI / WAVELENGTH;
+    var k = 2 * Math.PI / geo.lambda;
     var phase = 2 * Math.PI * seconds / PERIOD;
     var B = geo.barrier, S = geo.screen;
     var va = geo.center - geo.sep / 2, vb = geo.center + geo.sep / 2;
-    var half = geo.slitHalf, reach = geo.along;
+    var half = geo.slitHalf;
+    var f0 = 1 / Math.sqrt(1 + (S - B) / geo.r0);  // on-axis amplitude at the screen
     var a = dark ? 0.10 : 0.075;     // strength of the waves
     var data = image.data;
     var r = color[0], g = color[1], b = color[2];
@@ -121,19 +138,22 @@
         } else if (u < B) {
           // Incoming plane wave.
           var c = Math.cos(k * u - phase);
-          alpha = a * 0.55 * c * c;
+          alpha = c > 0 ? a * 0.55 * c * c : 0;
         } else {
           var du = u - B, dva = v - va, dvb = v - vb;
           var ra = Math.sqrt(du * du + dva * dva);
           var rb = Math.sqrt(du * du + dvb * dvb);
-          var fa = 1 / Math.sqrt(1 + 4 * ra / reach), fb = 1 / Math.sqrt(1 + 4 * rb / reach);
+          var fa = slitAmp(du, dva, ra), fb = slitAmp(du, dvb, rb);
           if (cu >= cellS) {
-            // Detection screen: time-averaged intensity, i.e. the fringes.
+            // Detection screen: time-averaged intensity |psi_a + psi_b|^2,
+            // fringes of spacing ~ lambda L / d under the single-slit envelope.
             var I = fa * fa + fb * fb + 2 * fa * fb * Math.cos(k * (ra - rb));
-            alpha = a * 2.4 * I / ((fa + fb) * (fa + fb));
+            alpha = a * 2.6 * I / (4 * f0 * f0);
           } else {
+            // Instantaneous field Re(psi_a + psi_b). Only the crests are drawn,
+            // so the ripples keep the true wavelength (|Re psi|^2 would halve it).
             var amp = fa * Math.cos(k * (B + ra) - phase) + fb * Math.cos(k * (B + rb) - phase);
-            alpha = a * amp * amp * 0.3;
+            alpha = amp > 0 ? a * amp * amp * 0.7 : 0;
           }
         }
         var i = (y * cols + x) * 4;
@@ -164,9 +184,15 @@
     var vs = geo.center + (slit ? 1 : -1) * geo.sep / 2;
     var src = geo.center + gaussian() * 2;
     var vSlit = vs + (Math.random() * 2 - 1) * geo.slitHalf * 0.8;
-    // Single-slit spread only: no interference once the path is known.
-    var theta = gaussian() * 0.05;
-    var vHit = vSlit + (geo.screen - geo.barrier) * Math.tan(theta);
+    // Which-path known: the landing point follows |psi_slit|^2 for that slit
+    // alone (the same amplitude as in wave mode), so the cross term, and with
+    // it the fringes, is gone. Rejection sampling; f^2 <= 1/(1 + L/r0).
+    var L = geo.screen - geo.barrier, bound = 1 / (1 + L / geo.r0), vHit;
+    for (var tries = 0; tries < 200; tries++) {
+      vHit = Math.random() * geo.across;
+      var dv = vHit - vs, r = Math.sqrt(L * L + dv * dv), f = slitAmp(L, dv, r);
+      if (Math.random() * bound < f * f) break;
+    }
     var leg1 = Math.hypot(geo.barrier, vSlit - src);
     var leg2 = Math.hypot(geo.screen - geo.barrier, vHit - vSlit);
     return {
