@@ -8,7 +8,7 @@
  *
  * Observe mode (the eye button in the header): the page content is hidden,
  * the waves fade away and single particles are fired one at a time. Each one
- * goes through a definite slit (a detector at the slit clicks), leaves a faint
+ * goes through a definite slit, leaves a faint
  * trajectory, and lands as a dot. With which-path information the dots pile up
  * in two plain bands, with no fringes.
  *
@@ -228,22 +228,13 @@
     ctx.stroke();
   }
 
-  function drawApparatus(ctx, flashA, flashB) {
+  function drawApparatus(ctx) {
     var B = geo.barrier, half = geo.slitHalf;
     var va = geo.center - geo.sep / 2, vb = geo.center + geo.sep / 2;
     var segs = [[0, va - half], [va + half, vb - half], [vb + half, geo.across]];
     ctx.lineCap = "butt";
     for (var i = 0; i < segs.length; i++) line(ctx, [[B, segs[i][0]], [B, segs[i][1]]], 0.35, 3);
     line(ctx, [[geo.screen + 4, 0], [geo.screen + 4, geo.across]], 0.25, 1);
-    // Which-path detectors beside each slit.
-    var dets = [[va, flashA], [vb, flashB]];
-    for (var j = 0; j < 2; j++) {
-      var c = toXY(B + 14, dets[j][0] + (j ? 1 : -1) * (half + 10));
-      ctx.fillStyle = rgba(0.25 + 0.65 * dets[j][1]);
-      ctx.beginPath();
-      ctx.arc(c[0], c[1], 3.5 + 2 * dets[j][1], 0, 2 * Math.PI);
-      ctx.fill();
-    }
   }
 
   function drawParticles(now, animate) {
@@ -251,8 +242,6 @@
     if (!geo.along) layout(seconds);
     pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     pctx.clearRect(0, 0, W, H);
-
-    var flash = [0, 0];
 
     if (animate) {
       if (!particle && now >= nextShot) particle = newParticle(now);
@@ -264,8 +253,6 @@
           trails.push({ pts: particle.pts, end: now });
           particle = null;
           nextShot = now + 150 + Math.random() * 300;
-        } else if (t > particle.t1) {
-          flash[particle.slit] = Math.max(0, 1 - (t - particle.t1) / 0.6);
         }
       }
     }
@@ -302,7 +289,7 @@
       pctx.arc(c[0], c[1], 10, 0, 2 * Math.PI);
       pctx.fill();
     }
-    drawApparatus(pctx, flash[0], flash[1]);
+    drawApparatus(pctx);
   }
 
   // Reduced motion: a still picture of many particles already detected.
