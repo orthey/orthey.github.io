@@ -10,7 +10,7 @@
  * the waves fade away and single particles are fired one at a time. Each one
  * goes through a definite slit, leaves a faint
  * trajectory, and lands as a dot. With which-path information the dots pile up
- * in two plain bands, with no fringes.
+ * in two separate smooth bands, one behind each slit, with no fringes.
  *
  * Desktop only: nothing runs on screens 800px wide or less (the site's
  * mobile breakpoint), and it stops if a window is narrowed to that size.
@@ -70,7 +70,10 @@
     var lam = Math.min(MAX_WAVELENGTH, Math.max(24, across / 14));
     geo.lambda = lam;
     geo.sep = lam * (10 + 0.3 * Math.sin(drift));  // slit separation d
-    geo.slitWidth = lam * 1.5;                      // slit width w (d/w stays in 6.5..6.9, no missing orders)
+    // Slit width w. Each slit alone makes a band of half-width ~ lambda L / w on
+    // the screen; w = 4 lambda keeps that below d, so the which-path pattern is
+    // two separate bands. d/w stays in 2.43..2.57, so no fringe order goes missing.
+    geo.slitWidth = lam * 4;
     geo.slitHalf = geo.slitWidth / 2;
     geo.r0 = along / 4;
   }
